@@ -16,7 +16,7 @@ jobs:
           path: diagnostics
       - uses: actions/checkout@v7
         with:
-          ref: 561e3ddc7e46b65131acf032af1ca3d830c398de
+          ref: c35c2ea03f1c0f418ca0473832c14bdf023c8cbd
           path: baseline
       - uses: astral-sh/setup-uv@v10.2.0
         with:
@@ -27,7 +27,7 @@ jobs:
         run: |
           uv pip install coverage[toml]
           uv tool install tox --with tox-uv
-      - name: Run base tests with PR dependencies
+      - name: Run PR head tests with pinned dependencies
         working-directory: baseline
         env:
           UV_CONSTRAINT: ${{ github.workspace }}/diagnostics/.github/diagnostics/windows-pr-1365-constraints.txt
