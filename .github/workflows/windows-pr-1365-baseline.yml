@@ -1,0 +1,52 @@
+name: PR 1365 Windows baseline
+on:
+  push:
+    branches: [diagnose/mean-pooling-windows-base-20261202]
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: diagnostics
+      - uses: actions/checkout@v7
+        with:
+          ref: 561e3ddc7e46b65131acf032af1ca3d830c398de
+          path: baseline
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          python-version: "3.14.10"
+          enable-cache: false
+          activate-environment: true
+      - name: Install tox and coverage
+        run: |
+          uv pip install coverage[toml]
+          uv tool install tox --with tox-uv
+      - name: Run base tests with PR dependencies
+        working-directory: baseline
+        env:
+          UV_CONSTRAINT: ${{ github.workspace }}/diagnostics/.github/diagnostics/windows-pr-1365-constraints.txt
+          PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+          HF_HUB_DISABLE_XET: 1
+        run: |
+          git rev-parse HEAD
+          tox -e tests
+      - name: Verify the test dependencies
+        if: always()
+        working-directory: baseline
+        run: |
+          $expected = Get-Content ../diagnostics/.github/diagnostics/windows-pr-1365-constraints.txt
+          $installed = uv pip freeze --python .tox/tests/Scripts/python.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installed = $installed | Where-Object { $_ -notmatch '^metatrain(\s|==)' }
+          $diff = Compare-Object -ReferenceObject $expected -DifferenceObject $installed
+          if ($diff) {
+            $diff | Format-Table
+            throw "Dependencies differ from the PR job"
+          }
+          Write-Host "All pinned test dependencies match the PR job."
